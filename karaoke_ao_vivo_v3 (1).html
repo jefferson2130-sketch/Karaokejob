@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Karaokê ao Vivo — Gêneros, Fila e 2ª Tela</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    body { background: #090d1a; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    .glass { background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.18); }
+    .tab-active { background: linear-gradient(90deg, #c026d3, #4f46e5); color: #fff; }
+    .genre-active { background: #6366f1; color: #fff; border-color: #818cf8; }
+    .star-btn { cursor: pointer; transition: transform 0.12s; }
+    .star-btn:hover { transform: scale(1.2); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-2xl text-sm font-medium"></div>
+
+  <!-- Header -->
+  <header class="glass sticky top-0 z-30 border-b border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-fuchsia-600 to-indigo-600 flex items-center justify-center text-xl shadow-lg">🎤</div>
+        <div>
+          <div class="flex items-center gap-2"><h1 class="font-bold text-lg leading-tight">Karaokê ao Vivo</h1><span id="header-version-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">v3.17</span></div>
+          <p class="text-xs text-slate-400">Gêneros musicais do YouTube, arquivo local e notas (1 a 5)</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-2 flex-wrap">
+        <button data-tab="participar" class="tab-btn tab-active px-3.5 py-2 rounded-lg text-sm font-semibold transition">Participar &amp; Fila</button>
+        <button data-tab="resultados" class="tab-btn bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-2 rounded-lg text-sm font-semibold transition">Avaliações &amp; Resultados</button>
+        <button data-tab="admin" class="tab-btn bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-2 rounded-lg text-sm font-semibold transition">Admin</button>
+                <div id="google-auth-box" class="flex items-center gap-2">
+          <button id="btn-google-login" class="bg-white hover:bg-slate-100 text-slate-900 px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition">
+            <span>G</span>
+            <span>Entrar com Google</span>
+          </button>
+          <div id="google-user-badge" class="hidden items-center gap-2 bg-slate-800 border border-slate-700 px-2.5 py-1.5 rounded-lg text-xs">
+            <img id="google-user-avatar" src="" alt="" class="w-5 h-5 rounded-full object-cover" />
+            <span id="google-user-name" class="font-semibold text-slate-100 max-w-[120px] truncate"></span>
+            <button id="btn-google-logout" class="text-rose-300 hover:underline font-semibold">Sair</button>
+          </div>
+        </div>
+        <button id="btn-check-update" class="bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm font-semibold transition" title="Verificar e carregar atualização do app">Atualizar App</button>
+              </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+
+    <!-- ABA 1: PARTICIPAR & FILA -->
+    <section id="tab-participar" class="space-y-6">
+
+      
+      <!-- Sala em Tempo Real (Convidados escolhem músicas ao vivo) -->
+      <div id="realtime-room-panel" class="glass rounded-2xl p-4 border border-emerald-500/30 flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+              <span id="rt-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              Tempo Real
+            </span>
+            <span id="rt-status-text" class="text-xs text-slate-300">Modo Local (BroadcastChannel)</span>
+            <span id="rt-room-badge" class="text-xs font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-indigo-300">Sala: PALCO-01</span>
+          </div>
+          <p class="text-[11px] text-slate-400">Compartilhe o link da sala para convidados entrarem, escolherem músicas e avaliarem ao vivo.</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <input id="input-room-code" type="text" value="PALCO-01" maxlength="24"
+            class="w-28 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono uppercase" title="Código da sala" />
+          <button id="btn-join-room" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold">Entrar na Sala</button>
+          <button id="btn-copy-room-link" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold">Copiar Link</button>
+        </div>
+      </div>
+
+      <!-- Destaque Cantando Agora -->
+      <div id="now-singing-banner" class="hidden glass rounded-2xl p-5 border border-amber-400/40 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+        <div class="md:col-span-5">
+          <span class="text-[11px] uppercase tracking-wider font-bold text-amber-300">Tocando Agora</span>
+          <h2 id="now-title" class="text-xl font-bold mt-0.5"></h2>
+          <p id="now-singer" class="text-sm text-slate-300"></p>
+        <div id="quick-rate-box" class="mt-3 pt-3 border-t border-slate-700/70 flex flex-wrap items-center gap-2">
+          <span class="text-xs text-amber-200 font-semibold">Avaliar cantor atual:</span>
+          <div id="now-rate-stars" class="flex items-center gap-1"></div>
+          <span id="now-rate-summary" class="text-xs text-slate-400 ml-1"></span>
+        </div>
+        </div>
+        <div class="md:col-span-4 bg-slate-900/80 border border-slate-700/70 rounded-xl p-3">
+          <span class="text-[10px] uppercase tracking-wider font-bold text-indigo-300">Próximo Cantor / Música</span>
+          <div id="next-title" class="text-sm font-bold text-white mt-0.5 truncate">Fila vazia</div>
+          <div id="next-singer" class="text-xs text-slate-400 truncate">Adicione músicas para a sequência</div>
+        </div>
+        <div class="md:col-span-3 flex flex-wrap md:justify-end gap-2">
+          <button id="btn-play-next-seq" class="px-3.5 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-xs font-bold">Próxima Música</button>
+        </div>
+      </div>
+
+      <!-- Painel de Sequência dos Cantores -->
+      <div id="singers-sequence-panel" class="glass rounded-2xl p-5 border border-indigo-500/30 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold">Painel de Sequência dos Cantores</h2>
+            <p class="text-xs text-slate-400">Acompanhe a ordem completa, quem já cantou, quem está no palco e quem vai cantar.</p>
+          </div>
+          <span id="sequence-summary-badge" class="text-xs bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 px-3 py-1 rounded-full font-semibold">0 cantores</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-slate-900/80 border border-emerald-500/30 rounded-xl p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-emerald-300">Quem Já Cantou</h3>
+              <span id="seq-sung-count" class="text-xs font-mono text-emerald-300">0</span>
+            </div>
+            <div id="seq-sung-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+          </div>
+          <div class="bg-slate-900/80 border border-amber-400/40 rounded-xl p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-amber-300">Quem Está Cantando</h3>
+              <span id="seq-now-badge" class="text-xs font-mono text-amber-300">AO VIVO</span>
+            </div>
+            <div id="seq-now-box" class="p-3 rounded-lg bg-amber-500/10 border border-amber-400/30 space-y-1">
+              <p class="text-xs text-slate-400">Ninguém no palco no momento.</p>
+            </div>
+          </div>
+          <div class="bg-slate-900/80 border border-indigo-400/30 rounded-xl p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-indigo-300">Quem Vai Cantar</h3>
+              <span id="seq-next-count" class="text-xs font-mono text-indigo-300">0</span>
+            </div>
+            <div id="seq-next-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Formulário + Busca por Gênero -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="glass rounded-2xl p-5 space-y-4">
+            <h2 class="text-lg font-bold">1. Dados do Cantor e Arquivo</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs text-slate-400">Nome do cantor</label>
+                <input id="input-singer" type="text" placeholder="Ex: Maria Clara"
+                  class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-indigo-500 outline-none text-sm" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-400">Música selecionada (ou digite)</label>
+                <input id="input-song" type="text" placeholder="Ex: Evidências - Chitãozinho e Xororó"
+                  class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 focus:border-indigo-500 outline-none text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div>
+                <label class="text-xs text-slate-400">Gênero musical</label>
+                <select id="input-genre" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm outline-none focus:border-indigo-500">
+                  <option value="Sertanejo">Sertanejo</option>
+                  <option value="MPB">MPB</option>
+                  <option value="Pop">Pop</option>
+                  <option value="Rock">Rock</option>
+                  <option value="Pagode / Samba">Pagode / Samba</option>
+                  <option value="Forró">Forró</option>
+                  <option value="Axé">Axé</option>
+                  <option value="Internacional">Internacional</option>
+                  <option value="Outro">Outro</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs text-slate-400">Ou selecionar arquivo local (.mp4, .webm, .mp3)</label>
+                <input id="input-file" type="file" accept="video/*,audio/*"
+                  class="w-full mt-1 text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-100 hover:file:bg-slate-700" />
+              </div>
+            </div>
+
+            <div id="selected-source-info" class="hidden text-xs bg-indigo-500/15 border border-indigo-500/30 text-indigo-200 px-3 py-2 rounded-xl flex items-center justify-between gap-2">
+              <span id="selected-source-text"></span>
+              <button id="btn-clear-selected" class="text-rose-300 hover:underline font-semibold">Limpar</button>
+            </div>
+
+            <button id="btn-add-to-queue" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:opacity-90 font-semibold text-sm transition">
+              Incluir na Lista para Cantar por Ordem
+            </button>
+          </div>
+
+          <!-- Busca por Gênero Musical do YouTube -->
+          <div class="glass rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-lg font-bold">2. Buscar Opções no YouTube por Gênero</h2>
+              <span id="yt-mode-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold">YouTube API v3 ativa</span>
+            </div>
+
+            <!-- Filtros de Gênero -->
+            <div id="genre-pills" class="flex flex-wrap gap-2"></div>
+
+            <!-- Barra de busca -->
+            <div class="flex gap-2">
+              <input id="yt-search-input" type="text" placeholder="Buscar música ou artista no gênero selecionado..."
+                class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm outline-none focus:border-indigo-500" />
+              <button id="btn-yt-search" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-sm font-semibold whitespace-nowrap">
+                Buscar
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between text-xs text-slate-400">
+              <span id="yt-results-status">Mostrando sugestões do gênero selecionado</span>
+              <a id="yt-direct-search-link" href="https://www.youtube.com/results?search_query=karaoke" target="_blank" rel="noopener" class="text-red-400 hover:text-red-300 underline">
+                Abrir busca completa no YouTube
+              </a>
+            </div>
+
+            <div id="yt-results-list" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- Ordem dos Cantores (Fila) -->
+        <div class="lg:col-span-5 glass rounded-2xl p-5 space-y-4 h-fit">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold">Ordem dos Cantores (<span id="queue-count">0</span>)</h2>
+            <span class="text-xs text-slate-400">Clique nas estrelas para avaliar</span>
+          </div>
+          <div id="queue-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: AVALIAÇÕES & RESULTADOS -->
+    <section id="tab-resultados" class="hidden space-y-6">
+      <div class="glass rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold">Ranking &amp; Resultados (1 a 5 estrelas)</h2>
+            <p class="text-xs text-slate-400">Média calculada automaticamente com base nas avaliações recebidas.</p>
+          </div>
+          <span id="total-votes-badge" class="text-xs bg-amber-500/20 text-amber-300 border border-amber-500/30 px-3 py-1 rounded-full font-semibold">0 avaliações</span>
+        </div>
+        <div id="ranking-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ABA 3: ADMIN -->
+    <section id="tab-admin" class="hidden space-y-6">
+      <!-- Login Admin -->
+      <div id="admin-login-box" class="glass rounded-2xl max-w-sm mx-auto p-6 space-y-4">
+        <h2 class="text-lg font-bold text-center">Acesso do Administrador</h2>
+        <form id="form-admin-login" class="space-y-3">
+          <div>
+            <label class="text-xs text-slate-400">Usuário</label>
+            <input id="admin-user" type="text" value="admin" required class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400">Senha</label>
+            <input id="admin-pass" type="password" placeholder="Padrão: 1234" required class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm">Entrar</button>
+          <p id="admin-login-error" class="text-xs text-rose-400 hidden text-center"></p>
+        </form>
+      </div>
+
+      <!-- Painel Admin Autenticado -->
+      <div id="admin-panel" class="hidden space-y-6">
+        <div class="glass rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3 border border-fuchsia-500/40">
+          <div>
+            <h2 class="text-lg font-bold text-fuchsia-300">Painel de Controle do Administrador</h2>
+            <p class="text-xs text-slate-300">Adicione, exclua e reordene músicas da fila.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-admin-clear-queue" class="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-xs font-semibold">Limpar Fila</button>
+            <button id="btn-admin-logout" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold">Sair</button>
+          </div>
+        </div>
+
+        
+        <!-- Config Tempo Real (Firebase Realtime Database) -->
+        <div class="glass rounded-2xl p-5 space-y-3 border border-emerald-500/30">
+          <h3 class="text-sm font-bold text-emerald-300">Tempo Real entre Dispositivos (Firebase Realtime Database)</h3>
+          <p class="text-xs text-slate-400">Informe a URL do seu Realtime Database (ex: <code class="text-slate-200">https://seu-projeto-default-rtdb.firebaseio.com</code>) para sincronizar fila, votos e palco entre celulares e TVs em tempo real. Sem URL, funciona na mesma janela/abas via BroadcastChannel.</p>
+          <div class="flex flex-wrap gap-2">
+            <input id="input-firebase-db-url" type="text" placeholder="https://SEU-PROJETO-default-rtdb.firebaseio.com"
+              class="flex-1 min-w-[260px] px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono" />
+            <button id="btn-save-firebase-url" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold">Conectar Tempo Real</button>
+          </div>
+        </div>
+
+        <!-- Config Google Sign-In -->
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-bold">Login com Conta do Google (Google Identity Services)</h3>
+          <p class="text-xs text-slate-400">Informe o Client ID do Google Cloud para login real com OAuth/GIS. Sem Client ID, o botão usa modo local de demonstração para testes.</p>
+          <div class="flex flex-wrap gap-2">
+            <input id="input-google-client-id" type="text" placeholder="Ex: 123456789-abc.apps.googleusercontent.com"
+              class="flex-1 min-w-[240px] px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono" />
+            <button id="btn-save-google-client-id" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold">Salvar Client ID</button>
+          </div>
+        </div>
+
+        <!-- Chave YouTube Data API v3 -->
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-bold">Integração: YouTube Data API v3</h3>
+          <p class="text-xs text-slate-400">Sua chave API já está incluída por padrão. Você pode atualizá-la ou removê-la abaixo quando quiser.</p>
+          <div class="flex flex-wrap gap-2">
+            <input id="input-yt-api-key" type="password" placeholder="Cole sua YouTube Data API Key"
+              class="flex-1 min-w-[220px] px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono" />
+            <button id="btn-save-yt-key" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold">Salvar Chave</button>
+          </div>
+        </div>
+
+        <!-- Lista de controle Admin -->
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <h3 class="text-lg font-bold">Gerenciar Fila e Iniciar na 2ª Tela Cheia</h3>
+          <div id="admin-queue-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+
+  <!-- Modal: Atualização do App -->
+  <div id="modal-update" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold">Atualização do App</h3>
+        <button id="close-modal-update" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+            <div id="update-status-box" class="text-sm text-slate-300 space-y-3">
+        <p>Versão atual: <span id="app-version-label" class="font-mono text-indigo-300">v3.17</span></p>
+        <p id="update-detail" class="text-xs text-slate-400">Verificando...</p>
+        <div class="pt-2 border-t border-slate-800 space-y-2">
+          <label class="text-xs text-slate-300 font-semibold block">Adicionar arquivo de atualização (.html)</label>
+          <input id="input-update-file" type="file" accept=".html,text/html"
+            class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-700 file:text-white hover:file:bg-indigo-600" />
+          <p id="update-file-info" class="text-[11px] text-emerald-300 hidden"></p>
+        </div>
+      </div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button id="btn-reload-cache" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold">
+          Carregar Atualização Agora
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const APP_VERSION = 'v3.17';
+    const DEFAULT_YT_API_KEY = 'AIzaSyCfONXpoaHb-DK4TEG57neCxfWBhOAhPxc';
+
+    const GENRES = [
+      'Todos',
+      'Sertanejo',
+      'MPB',
+      'Pop',
+      'Rock',
+      'Pagode / Samba',
+      'Forró',
+      'Axé',
+      'Internacional'
+    ];
+
+    const CATALOG = [
+      { title: 'Evidências — Chitãozinho e Xororó', genre: 'Sertanejo', url: 'https://www.youtube.com/results?search_query=Evidencias+Chitaozinho+e+Xororo+karaoke' },
+      { title: 'Boate Azul — Bruno & Marrone', genre: 'Sertanejo', url: 'https://www.youtube.com/results?search_query=Boate+Azul+karaoke' },
+      { title: 'Dormi na Praça — Bruno & Marrone', genre: 'Sertanejo', url: 'https://www.youtube.com/results?search_query=Dormi+na+Praca+karaoke' },
+      { title: 'Infiel — Marília Mendonça', genre: 'Sertanejo', url: 'https://www.youtube.com/results?search_query=Infiel+Marilia+Mendonca+karaoke' },
+      { title: 'Fio de Cabelo — Chitãozinho e Xororó', genre: 'Sertanejo', url: 'https://www.youtube.com/results?search_query=Fio+de+Cabelo+karaoke' },
+      { title: 'Ainda Ontem Chorei de Saudade — João Mineiro & Marciano', genre: 'Sertanejo', url: 'https://www.youtube.com/results?search_query=Ainda+Ontem+Chorei+de+Saudade+karaoke' },
+      { title: 'Sinônimos — Chitãozinho e Xororó & Zé Ramalho', genre: 'Sertanejo', url: 'https://www.youtube.com/results?search_query=Sinonimos+karaoke' },
+      { title: 'No Rancho Fundo — Chitãozinho e Xororó', genre: 'Sertanejo', url: 'https://www.youtube.com/results?search_query=No+Rancho+Fundo+karaoke' },
+      { title: 'Chega de Saudade — Tom Jobim', genre: 'MPB', url: 'https://www.youtube.com/results?search_query=Chega+de+Saudade+karaoke' },
+      { title: 'Sozinho — Caetano Veloso', genre: 'MPB', url: 'https://www.youtube.com/results?search_query=Sozinho+Caetano+Veloso+karaoke' },
+      { title: 'Garota de Ipanema — Tom Jobim', genre: 'MPB', url: 'https://www.youtube.com/results?search_query=Garota+de+Ipanema+karaoke' },
+      { title: 'Aquarela — Toquinho', genre: 'MPB', url: 'https://www.youtube.com/results?search_query=Aquarela+Toquinho+karaoke' },
+      { title: 'Sampa — Caetano Veloso', genre: 'MPB', url: 'https://www.youtube.com/results?search_query=Sampa+Caetano+Veloso+karaoke' },
+      { title: 'Cálice — Chico Buarque & Milton Nascimento', genre: 'MPB', url: 'https://www.youtube.com/results?search_query=Calice+Chico+Buarque+karaoke' },
+      { title: 'Maria Maria — Milton Nascimento', genre: 'MPB', url: 'https://www.youtube.com/results?search_query=Maria+Maria+Milton+Nascimento+karaoke' },
+      { title: 'O Bêbado e a Equilibrista — Elis Regina', genre: 'MPB', url: 'https://www.youtube.com/results?search_query=O+Bebado+e+a+Equilibrista+karaoke' },
+      { title: 'Trem Bala — Ana Vilela', genre: 'Pop', url: 'https://www.youtube.com/results?search_query=Trem+Bala+Ana+Vilela+karaoke' },
+      { title: 'Envolver — Anitta', genre: 'Pop', url: 'https://www.youtube.com/results?search_query=Envolver+Anitta+karaoke' },
+      { title: 'Pesadão — IZA', genre: 'Pop', url: 'https://www.youtube.com/results?search_query=Pesadao+IZA+karaoke' },
+      { title: 'Velha Infância — Tribalistas', genre: 'Pop', url: 'https://www.youtube.com/results?search_query=Velha+Infancia+karaoke' },
+      { title: 'Já Sei Namorar — Tribalistas', genre: 'Pop', url: 'https://www.youtube.com/results?search_query=Ja+Sei+Namorar+karaoke' },
+      { title: 'Eduardo e Mônica — Legião Urbana', genre: 'Rock', url: 'https://www.youtube.com/results?search_query=Eduardo+e+Monica+karaoke' },
+      { title: 'Tempo Perdido — Legião Urbana', genre: 'Rock', url: 'https://www.youtube.com/results?search_query=Tempo+Perdido+Legiao+Urbana+karaoke' },
+      { title: 'Anna Júlia — Los Hermanos', genre: 'Rock', url: 'https://www.youtube.com/results?search_query=Anna+Julia+Los+Hermanos+karaoke' },
+      { title: 'Primeiros Erros — Capital Inicial', genre: 'Rock', url: 'https://www.youtube.com/results?search_query=Primeiros+Erros+Capital+Inicial+karaoke' },
+      { title: 'Epitáfio — Titãs', genre: 'Rock', url: 'https://www.youtube.com/results?search_query=Epitafio+Titas+karaoke' },
+      { title: 'A Mais Pedida — Raimundos', genre: 'Rock', url: 'https://www.youtube.com/results?search_query=Mulher+de+Fases+karaoke' },
+      { title: 'Lanterna dos Afogados — Paralamas do Sucesso', genre: 'Rock', url: 'https://www.youtube.com/results?search_query=Lanterna+dos+Afogados+karaoke' },
+      { title: 'Deixa Acontecer — Grupo Revelação', genre: 'Pagode / Samba', url: 'https://www.youtube.com/results?search_query=Deixa+Acontecer+Grupo+Revelacao+karaoke' },
+      { title: 'Tá Escrito — Grupo Revelação', genre: 'Pagode / Samba', url: 'https://www.youtube.com/results?search_query=Ta+Escrito+Grupo+Revelacao+karaoke' },
+      { title: 'Cheia de Manias — Raça Negra', genre: 'Pagode / Samba', url: 'https://www.youtube.com/results?search_query=Cheia+de+Manias+Raca+Negra+karaoke' },
+      { title: 'Me Apaixonei Pela Pessoa Errada — Exaltasamba', genre: 'Pagode / Samba', url: 'https://www.youtube.com/results?search_query=Me+Apaixonei+Pela+Pessoa+Errada+karaoke' },
+      { title: 'Cigana — Raça Negra', genre: 'Pagode / Samba', url: 'https://www.youtube.com/results?search_query=Cigana+Raca+Negra+karaoke' },
+      { title: 'Depois do Prazer — Só Pra Contrariar', genre: 'Pagode / Samba', url: 'https://www.youtube.com/results?search_query=Depois+do+Prazer+karaoke' },
+      { title: 'Xote dos Milagres — Falamansa', genre: 'Forró', url: 'https://www.youtube.com/results?search_query=Xote+dos+Milagres+Falamansa+karaoke' },
+      { title: 'Asa Branca — Luiz Gonzaga', genre: 'Forró', url: 'https://www.youtube.com/results?search_query=Asa+Branca+Luiz+Gonzaga+karaoke' },
+      { title: 'Meu Vaqueiro — Aviões do Forró', genre: 'Forró', url: 'https://www.youtube.com/results?search_query=Avioes+do+Forro+karaoke' },
+      { title: 'Esperando na Janela — Gilberto Gil', genre: 'Forró', url: 'https://www.youtube.com/results?search_query=Esperando+na+Janela+karaoke' },
+      { title: 'Olha pro Céu — Luiz Gonzaga', genre: 'Forró', url: 'https://www.youtube.com/results?search_query=Olha+pro+Ceu+karaoke' },
+      { title: 'Sorte Grande — Ivete Sangalo', genre: 'Axé', url: 'https://www.youtube.com/results?search_query=Sorte+Grande+Ivete+Sangalo+karaoke' },
+      { title: 'Eva — Banda Eva', genre: 'Axé', url: 'https://www.youtube.com/results?search_query=Eva+Banda+Eva+karaoke' },
+      { title: 'Arerê — Ivete Sangalo', genre: 'Axé', url: 'https://www.youtube.com/results?search_query=Arere+Ivete+Sangalo+karaoke' },
+      { title: 'We Are Carnaval — Ninha', genre: 'Axé', url: 'https://www.youtube.com/results?search_query=We+Are+Carnaval+karaoke' },
+      { title: 'I Will Always Love You — Whitney Houston', genre: 'Internacional', url: 'https://www.youtube.com/results?search_query=I+Will+Always+Love+You+karaoke' },
+      { title: 'Bohemian Rhapsody — Queen', genre: 'Internacional', url: 'https://www.youtube.com/results?search_query=Bohemian+Rhapsody+Queen+karaoke' },
+      { title: 'Shallow — Lady Gaga & Bradley Cooper', genre: 'Internacional', url: 'https://www.youtube.com/results?search_query=Shallow+Lady+Gaga+karaoke' },
+      { title: 'Someone Like You — Adele', genre: 'Internacional', url: 'https://www.youtube.com/results?search_query=Someone+Like+You+Adele+karaoke' },
+      { title: 'Billie Jean — Michael Jackson', genre: 'Internacional', url: 'https://www.youtube.com/results?search_query=Billie+Jean+Michael+Jackson+karaoke' },
+      { title: 'Shape of You — Ed Sheeran', genre: 'Internacional', url: 'https://www.youtube.com/results?search_query=Shape+of+You+Ed+Sheeran+karaoke' },
+      { title: 'Hallelujah — Leonard Cohen', genre: 'Internacional', url: 'https://www.youtube.com/results?search_query=Hallelujah+karaoke' }
+    ];
+
+    let activeGenre = 'Todos';
+    let selectedSource = null;
+    let queue = JSON.parse(localStorage.getItem('kv2_queue') || '[]');
+    let currentSong = null;
+    let isAdmin = sessionStorage.getItem('kv2_admin') === 'false' ? false : true;
+    let ytApiKey = localStorage.getItem('kv2_yt_key') || DEFAULT_YT_API_KEY;
+    let tvWindow = null;
+
+    
+
+    const OBSCENE_REGEX = /\b(porra|caralho|buceta|piroca|pica|fdp|puta|putaria|viado|arrombado|cacete|cuzao|cuzão|xoxota|punheta|boquete|fuck|shit|bitch|asshole|dick|pussy|cock|whore|slut)\b/i;
+
+    function isCleanSong(title = '', channelTitle = '') {
+      return !OBSCENE_REGEX.test(`${title} ${channelTitle}`);
+    }
+
+    function scoreKaraokeVersion(title, channelTitle = '', viewCount = 0, likeCount = 0) {
+      const t = (title || '').toLowerCase();
+      const ch = (channelTitle || '').toLowerCase();
+      let score = 0;
+      if (/karaoke|karaokê|playback|instrumental|canta|versão estúdio|hd|4k|lyrics|letra/.test(t)) score += 25;
+      if (/oficial|official|vevo|studio|estúdio|cover acústico|acústico/.test(t + ' ' + ch)) score += 15;
+      if (/ao vivo|live|reaction|react|tutorial|cifra|aula|remix|sped up|slowed|8d|paródia|parodia|meme/.test(t)) score -= 20;
+      const views = Number(viewCount) || 0;
+      const likes = Number(likeCount) || 0;
+      if (views > 0) score += Math.min(35, Math.log10(views + 1) * 5);
+      if (views > 0 && likes > 0) {
+        score += Math.min(25, (likes / views) * 600);
+      }
+      return score;
+    }
+
+    function formatCompactNumber(n) {
+      const num = Number(n) || 0;
+      if (num >= 1e6) return (num / 1e6).toFixed(1).replace('.', ',') + 'M';
+      if (num >= 1e3) return (num / 1e3).toFixed(1).replace('.', ',') + 'K';
+      return String(num);
+    }
+
+
+    let googleClientId = localStorage.getItem('kv2_google_client_id') || '';
+    let googleUser = null;
+    try { googleUser = JSON.parse(sessionStorage.getItem('kv2_google_user') || 'null'); } catch (_) {}
+
+    function getVoterKey() {
+      if (googleUser && googleUser.email) return 'g:' + googleUser.email.toLowerCase();
+      let anon = sessionStorage.getItem('kv2_anon_voter');
+      if (!anon) {
+        anon = 'anon_' + Math.random().toString(36).slice(2, 10);
+        sessionStorage.setItem('kv2_anon_voter', anon);
+      }
+      return anon;
+    }
+
+    function renderGoogleAuthUI() {
+      const btnLogin = $('btn-google-login');
+      const badge = $('google-user-badge');
+      if (!btnLogin || !badge) return;
+      if (googleUser && googleUser.name) {
+        btnLogin.classList.add('hidden');
+        badge.classList.remove('hidden');
+        badge.classList.add('flex');
+        $('google-user-name').textContent = googleUser.name;
+        const avatar = $('google-user-avatar');
+        if (googleUser.picture) {
+          avatar.src = googleUser.picture;
+          avatar.classList.remove('hidden');
+        } else {
+          avatar.classList.add('hidden');
+        }
+        const singerInput = $('input-singer');
+        if (singerInput && !singerInput.value.trim()) {
+          singerInput.value = googleUser.name;
+        }
+      } else {
+        btnLogin.classList.remove('hidden');
+        badge.classList.add('hidden');
+        badge.classList.remove('flex');
+      }
+      const clientInput = $('input-google-client-id');
+      if (clientInput) clientInput.value = googleClientId;
+    }
+
+    function signInWithGoogle() {
+      if (googleClientId && window.google && window.google.accounts && window.google.accounts.oauth2) {
+        const tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: googleClientId,
+          scope: 'openid profile email',
+          callback: async (resp) => {
+            if (!resp || !resp.access_token) {
+              showToast('Falha ao autenticar com o Google.');
+              return;
+            }
+            try {
+              const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                headers: { Authorization: 'Bearer ' + resp.access_token }
+              });
+              const info = await infoRes.json();
+              googleUser = {
+                name: info.name || 'Usuário Google',
+                email: info.email || '',
+                picture: info.picture || ''
+              };
+              sessionStorage.setItem('kv2_google_user', JSON.stringify(googleUser));
+              renderGoogleAuthUI();
+              renderGoogleAuthUI();
+    renderAll();
+              showToast(`Conectado como ${googleUser.name}`);
+            } catch (_) {
+              showToast('Erro ao obter perfil Google.');
+            }
+          }
+        });
+        tokenClient.requestAccessToken();
+        return;
+      }
+
+      const name = prompt('Modo local de teste (sem Client ID do Google Cloud): informe seu nome da conta Google:');
+      if (!name || !name.trim()) return;
+      const email = (prompt('Informe o e-mail Google (opcional):') || '').trim();
+      googleUser = {
+        name: name.trim(),
+        email: email || (name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@gmail.com'),
+        picture: ''
+      };
+      sessionStorage.setItem('kv2_google_user', JSON.stringify(googleUser));
+      renderGoogleAuthUI();
+      renderAll();
+      showToast(`Conectado com Google (local): ${googleUser.name}`);
+    }
+
+    function signOutGoogle() {
+      googleUser = null;
+      sessionStorage.removeItem('kv2_google_user');
+      renderGoogleAuthUI();
+      renderAll();
+      showToast('Sessão Google encerrada.');
+    }
+
+    const $ = id => document.getElementById(id);
+
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function saveQueue() {
+      const serializable = queue.map(item => ({
+        ...item,
+        objectUrl: item.sourceType === 'file' ? '' : item.objectUrl
+      }));
+      localStorage.setItem('kv2_queue', JSON.stringify(serializable));
+    }
+
+    function renderGenrePills() {
+      const wrap = $('genre-pills');
+      wrap.innerHTML = GENRES.map(g => `
+        <button data-genre="${escapeHtml(g)}" class="genre-pill px-3 py-1.5 rounded-full text-xs font-semibold border transition ${g === activeGenre ? 'genre-active' : 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'}">
+          ${escapeHtml(g)}
+        </button>
+      `).join('');
+      wrap.querySelectorAll('.genre-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeGenre = btn.dataset.genre;
+          if (activeGenre !== 'Todos') $('input-genre').value = activeGenre;
+          renderGenrePills();
+          updateYtDirectLink();
+          if (ytApiKey) searchYouTubeApi();
+          else renderCatalogOrSearch();
+        });
+      });
+    }
+
+    async function checkForAppUpdate(openModal = true) {
+      $('app-version-label').textContent = APP_VERSION;
+      if (openModal) {
+        $('update-detail').textContent = 'Verificando nova versão no servidor...';
+        $('modal-update').classList.remove('hidden');
+      }
+      try {
+        const res = await fetch(window.location.href.split('#')[0] + (window.location.search ? '&' : '?') + '_v=' + Date.now(), {
+          cache: 'no-store'
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        const match = text.match(/const APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+        const remoteVer = match ? match[1] : null;
+        if (remoteVer && remoteVer !== APP_VERSION) {
+          $('update-detail').innerHTML = `Nova versão disponível: <strong class="text-emerald-300">${escapeHtml(remoteVer)}</strong>. Clique em <em>Carregar Atualização Agora</em>.`;
+          showToast(`Atualização ${remoteVer} disponível!`);
+        } else {
+          $('update-detail').textContent = 'Você está na versão mais recente publicada. Se acabou de enviar o arquivo, clique para forçar o recarregamento sem cache.';
+        }
+      } catch (e) {
+        $('update-detail').textContent = 'Modo local/offline: selecione um arquivo .html ou clique em "Carregar Atualização Agora" para recarregar sem cache.';
+      }
+    }
+
+    async function applyAppUpdate() {
+      const customHtml = localStorage.getItem('kv2_custom_update_html');
+      if (customHtml) {
+        localStorage.removeItem('kv2_custom_update_html');
+        showToast('Aplicando atualização do arquivo selecionado...');
+        document.open();
+        document.write(customHtml);
+        document.close();
+        return;
+      }
+      showToast('Carregando atualização...');
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch (_) {}
+      const url = new URL(window.location.href);
+      url.searchParams.set('update', Date.now().toString());
+      window.location.replace(url.toString());
+    }
+
+    function updateYtDirectLink() {
+      const q = $('yt-search-input').value.trim();
+      const parts = ['karaoke'];
+      if (activeGenre !== 'Todos') parts.push(activeGenre);
+      if (q) parts.push(q);
+      $('yt-direct-search-link').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(parts.join(' '));
+    }
+
+    function renderCatalogOrSearch() {
+      const q = $('yt-search-input').value.trim().toLowerCase();
+      updateYtDirectLink();
+      const list = $('yt-results-list');
+      const filtered = CATALOG
+        .filter(item => {
+          const matchGenre = activeGenre === 'Todos' || item.genre === activeGenre;
+          const matchQuery = !q || item.title.toLowerCase().includes(q) || item.genre.toLowerCase().includes(q);
+          return matchGenre && matchQuery && isCleanSong(item.title, '');
+        })
+        .map(item => {
+          const matchingQueue = queue.filter(x => x.song && x.song.toLowerCase() === item.title.toLowerCase());
+          const allRatings = matchingQueue.flatMap(x => x.ratings || []);
+          const localAvg = allRatings.length ? (allRatings.reduce((a, b) => a + b, 0) / allRatings.length) : 0;
+          const qualityScore = scoreKaraokeVersion(item.title, '', 0, 0) + (localAvg * 20);
+          return { ...item, localAvg, votes: allRatings.length, qualityScore };
+        })
+        .sort((a, b) => b.qualityScore - a.qualityScore)
+          .slice(0, 50);
+      $('yt-results-status').textContent = `Top ${filtered.slice(0, 50).length} versões mais bem avaliadas — Gênero: ${activeGenre}`;
+      if (filtered.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400">Nenhuma música encontrada no catálogo local. Clique em "Buscar" para consultar o YouTube ao vivo.</p>';
+        return;
+      }
+      list.innerHTML = filtered.slice(0, 50).map((item, idx) => `
+        <div class="p-3 rounded-xl bg-slate-900/90 border ${idx === 0 ? 'border-amber-400/50' : 'border-slate-800'} flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-semibold">${idx === 0 ? '★ ' : ''}${escapeHtml(item.title)}</div>
+            <div class="text-xs text-indigo-300">${escapeHtml(item.genre)}${item.votes ? ` &bull; <span class="text-amber-300">${item.localAvg.toFixed(1)} ★ (${item.votes})</span>` : ' &bull; <span class="text-emerald-300">Versão recomendada</span>'}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <a href="${item.url}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold">Ver no YT</a>
+            <button onclick="selectCatalogItem(${idx}, '${escapeHtml(item.title).replace(/'/g, "\'")}', '${escapeHtml(item.genre).replace(/'/g, "\'")}', '${item.url}')"
+              class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold">Selecionar</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function searchYouTubeApi() {
+      const q = $('yt-search-input').value.trim();
+      updateYtDirectLink();
+      if (!ytApiKey) {
+        renderCatalogOrSearch();
+        showToast('Filtro por gênero aplicado. Configure uma API key na aba Admin para resultados ao vivo do YouTube.');
+        return;
+      }
+      const query = [q, activeGenre !== 'Todos' ? activeGenre : '', 'karaoke oficial hd'].filter(Boolean).join(' ');
+      $('yt-results-status').textContent = 'Buscando e ranqueando melhores versões no YouTube...';
+      try {
+        const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=relevance&maxResults=50&q=${encodeURIComponent(query)}&key=${encodeURIComponent(ytApiKey)}`);
+        const data = await res.json();
+        if (!data.items) throw new Error(data.error?.message || 'Erro na API');
+
+        const videoIds = data.items.map(v => v.id?.videoId).filter(Boolean);
+        let statsMap = {};
+        if (videoIds.length > 0) {
+          try {
+            const statsRes = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${encodeURIComponent(videoIds.join(','))}&key=${encodeURIComponent(ytApiKey)}`);
+            const statsData = await statsRes.json();
+            if (Array.isArray(statsData.items)) {
+              statsData.items.forEach(st => { statsMap[st.id] = st.statistics || {}; });
+            }
+          } catch (_) {}
+        }
+
+        const rankedItems = data.items
+          .filter(v => isCleanSong(v.snippet?.title || '', v.snippet?.channelTitle || ''))
+          .map(v => {
+            const vid = v.id.videoId;
+            const title = v.snippet.title;
+            const channelTitle = v.snippet.channelTitle || '';
+            const thumb = v.snippet.thumbnails?.default?.url || '';
+            const url = `https://www.youtube.com/watch?v=${vid}`;
+            const st = statsMap[vid] || {};
+            const views = Number(st.viewCount || 0);
+            const likes = Number(st.likeCount || 0);
+            const qualityScore = scoreKaraokeVersion(title, channelTitle, views, likes);
+            return { vid, title, channelTitle, thumb, url, views, likes, qualityScore };
+          })
+          .sort((a, b) => b.qualityScore - a.qualityScore)
+          .slice(0, 50);
+
+        const list = $('yt-results-list');
+        $('yt-results-status').textContent = `Top ${Math.min(rankedItems.length, 50)} versões mais bem avaliadas (sem conteúdo obsceno) (${activeGenre})`;
+        list.innerHTML = rankedItems.map((v, idx) => {
+          const badgeText = idx === 0 ? '★ Melhor versão' : (v.likes > 0 ? `${formatCompactNumber(v.likes)} curtidas` : 'Alta relevância');
+          const viewsText = v.views > 0 ? ` • ${formatCompactNumber(v.views)} views` : '';
+          return `
+            <div class="p-2.5 rounded-xl bg-slate-900/90 border ${idx === 0 ? 'border-amber-400/50' : 'border-slate-800'} flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                ${v.thumb ? `<img src="${v.thumb}" class="w-16 h-12 rounded-lg object-cover shrink-0" />` : ''}
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold truncate">${escapeHtml(v.title)}</div>
+                  <div class="text-xs text-amber-300">${escapeHtml(badgeText)}${escapeHtml(viewsText)} <span class="text-slate-400">&bull; ${escapeHtml(v.channelTitle || 'YouTube')}</span></div>
+                </div>
+              </div>
+              <button onclick="selectYouTubeVideo('${v.vid}', '${escapeHtml(v.title).replace(/'/g, "\'")}', '${v.url}')"
+                class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold shrink-0">Selecionar</button>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        $('yt-results-status').textContent = 'Erro ao consultar YouTube API: ' + e.message;
+        renderCatalogOrSearch();
+      }
+    }
+
+    function updateSelectedInfo() {
+      const box = $('selected-source-info');
+      if (!selectedSource) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      $('selected-source-text').textContent = `Arquivo selecionado: ${selectedSource.label}`;
+    }
+
+    window.selectCatalogItem = function(_, title, genre, url) {
+      $('input-song').value = title;
+      $('input-genre').value = genre;
+      selectedSource = { type: 'youtube', label: `${title} (YouTube)`, url, videoId: '' };
+      updateSelectedInfo();
+      showToast('Música selecionada! Informe seu nome e clique em Incluir na Lista.');
+    };
+
+    window.selectYouTubeVideo = function(videoId, title, url) {
+      $('input-song').value = title;
+      if (activeGenre !== 'Todos') $('input-genre').value = activeGenre;
+      selectedSource = { type: 'youtube', label: `${title} (Vídeo YouTube)`, url, videoId };
+      updateSelectedInfo();
+      showToast('Vídeo selecionado! Clique em Incluir na Lista.');
+    };
+
+    function addToQueue() {
+      const singer = $('input-singer').value.trim();
+      const song = $('input-song').value.trim();
+      const genre = $('input-genre').value;
+      if (!singer || !song) {
+        showToast('Preencha o nome do cantor e a música.');
+        return;
+      }
+      const ytFallback = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(`${song} ${genre} karaoke`);
+      const item = {
+        id: 'k_' + Date.now(),
+        singer,
+        song,
+        genre,
+        sourceType: selectedSource ? selectedSource.type : 'youtube',
+        url: selectedSource && selectedSource.url ? selectedSource.url : ytFallback,
+        videoId: selectedSource ? (selectedSource.videoId || '') : '',
+        fileId: selectedSource ? (selectedSource.fileId || '') : '',
+        objectUrl: selectedSource ? (selectedSource.objectUrl || '') : '',
+        mime: selectedSource ? (selectedSource.mime || '') : '',
+        ratings: []
+      };
+      queue.push(item);
+      saveQueue();
+      $('input-song').value = '';
+      $('input-file').value = '';
+      selectedSource = null;
+      updateSelectedInfo();
+      renderAll();
+      showToast(`${singer} adicionado(a) na posição #${queue.length}!`);
+    }
+
+    window.rateSinger = function(id, stars) {
+      const item = queue.find(x => x.id === id);
+      if (!item) return;
+      const score = Number(stars);
+      const voterKey = getVoterKey();
+      const voterName = (googleUser && googleUser.name) ? googleUser.name : 'Convidado';
+      item.voteMap = item.voteMap || {};
+      item.voteMap[voterKey] = { score, voterName, updatedAt: Date.now() };
+      item.ratings = Object.values(item.voteMap).map(v => Number(v.score));
+      saveQueue();
+      renderAll();
+      showToast(`Avaliação de ${score} ★ registrada por ${voterName}!`);
+    };
+
+    window.moveSong = function(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= queue.length) return;
+      const tmp = queue[idx];
+      queue[idx] = queue[target];
+      queue[target] = tmp;
+      saveQueue();
+      renderAll();
+    };
+
+    window.deleteSong = function(id) {
+      queue = queue.filter(x => x.id !== id);
+      if (currentSong && currentSong.id === id) currentSong = null;
+      saveQueue();
+      renderAll();
+      showToast('Música removida da fila.');
+    };
+
+    function getAvg(item) {
+      if (!item.ratings || item.ratings.length === 0) return 0;
+      const sum = item.ratings.reduce((a, b) => a + b, 0);
+      return sum / item.ratings.length;
+    }
+
+    let sungHistory = JSON.parse(localStorage.getItem('kv2_sung_history') || '[]');
+    function saveSungHistory() {
+      localStorage.setItem('kv2_sung_history', JSON.stringify(sungHistory.slice(0, 100)));
+    }
+    function markAsSung(item) {
+      if (!item || !item.singer) return;
+      const exists = sungHistory.some(h => h.id === item.id && h.song === item.song);
+      if (!exists) {
+        sungHistory.unshift({
+          id: item.id || ('s_' + Date.now()),
+          singer: item.singer,
+          song: item.song || '',
+          genre: item.genre || '',
+          sungAt: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+        });
+        saveSungHistory();
+      }
+    }
+
+    function playSongInApp(item) {
+      if (!item) return;
+      if (currentSong && currentSong.id && currentSong.id !== item.id) {
+        markAsSung(currentSong);
+      }
+      currentSong = item;
+      renderAll();
+      showToast(`Tocando agora: ${item.song}`);
+    }
+
+    window.startOnSecondScreen = function(id) {
+      const item = queue.find(x => x.id === id);
+      if (item) playSongInApp(item);
+    };
+
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !$('modal-update').classList.contains('hidden')) {
+          $('modal-update').classList.add('hidden');
+        }
+      });
+
+    function renderAll() {
+      $('queue-count').textContent = queue.length;
+
+      const curIdxSeq = currentSong && currentSong.id ? queue.findIndex(x => x.id === currentSong.id) : -1;
+      const upcomingSeq = curIdxSeq >= 0 ? queue.slice(curIdxSeq + 1) : queue;
+      const combinedSung = [...sungHistory];
+      if (curIdxSeq > 0) {
+        queue.slice(0, curIdxSeq).forEach(qItem => {
+          if (!combinedSung.some(s => s.id === qItem.id)) {
+            combinedSung.unshift({ id: qItem.id, singer: qItem.singer, song: qItem.song, genre: qItem.genre, sungAt: 'Fila anterior' });
+          }
+        });
+      }
+      if ($('sequence-summary-badge')) {
+        $('sequence-summary-badge').textContent = `${queue.length} na fila • ${combinedSung.length} já cantaram`;
+        $('seq-sung-count').textContent = combinedSung.length;
+        const nowSingerItem = (currentSong && currentSong.id)
+          ? (queue.find(x => x.id === currentSong.id) || currentSong)
+          : (queue[0] || null);
+        if (nowSingerItem && (nowSingerItem.singer || nowSingerItem.song)) {
+          $('seq-now-box').innerHTML = `
+            <div class="text-sm font-bold text-amber-200">${escapeHtml(nowSingerItem.singer || 'Cantor')}</div>
+            <div class="text-xs text-slate-200">${escapeHtml(nowSingerItem.song || '')}</div>
+            <div class="text-[11px] text-indigo-300">${escapeHtml(nowSingerItem.genre || '')}</div>
+          `;
+        } else {
+          $('seq-now-box').innerHTML = '<p class="text-xs text-slate-400">Ninguém no palco no momento.</p>';
+        }
+
+        $('seq-next-count').textContent = upcomingSeq.length;
+
+        $('seq-sung-list').innerHTML = combinedSung.length === 0
+          ? '<p class="text-xs text-slate-400">Ninguém cantou ainda.</p>'
+          : combinedSung.map((s, i) => `
+              <div class="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800 text-xs">
+                <div class="font-semibold text-emerald-200 truncate">${i + 1}. ${escapeHtml(s.singer)}</div>
+                <div class="text-xs text-slate-200 truncate">🎵 ${escapeHtml(s.song || 'Sem música')}</div>
+                <div class="text-[11px] text-slate-400 truncate">${s.sungAt ? 'Cantou às ' + escapeHtml(s.sungAt) : ''}</div>
+              </div>
+            `).join('');
+
+        $('seq-next-list').innerHTML = upcomingSeq.length === 0
+          ? '<p class="text-xs text-slate-400">Sem próximos cantores.</p>'
+          : upcomingSeq.map((u, i) => `
+              <div class="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800 text-xs flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-semibold text-indigo-200 truncate">${i + 1}º a seguir: ${escapeHtml(u.singer)}</div>
+                  <div class="text-xs text-slate-200 truncate">🎵 ${escapeHtml(u.song || 'Sem música')}</div>
+                </div>
+                <button onclick="startOnSecondScreen('${u.id}')" class="px-2 py-1 rounded bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-[11px] font-semibold shrink-0">Tocar</button>
+              </div>
+            `).join('');
+      }
+
+      const curIdxForLists = currentSong && currentSong.id ? queue.findIndex(x => x.id === currentSong.id) : -1;
+      const upcomingItems = curIdxForLists >= 0 ? queue.slice(curIdxForLists + 1) : queue;
+      $('yt-mode-badge').textContent = ytApiKey ? 'YouTube API v3 ativa' : 'Catálogo + Link YouTube';
+      $('yt-mode-badge').className = ytApiKey
+        ? 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold'
+        : 'text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+
+      const curIdx = currentSong && currentSong.id ? queue.findIndex(x => x.id === currentSong.id) : -1;
+      const nextItem = curIdx >= 0 ? queue[curIdx + 1] : queue[0];
+      if (nextItem) {
+        $('next-title').textContent = nextItem.song;
+        $('next-singer').textContent = `${nextItem.singer} • ${nextItem.genre || ''}`;
+      } else {
+        $('next-title').textContent = 'Fim da fila';
+        $('next-singer').textContent = 'Nenhuma próxima música na sequência';
+      }
+
+      const activeTarget = (currentSong && currentSong.id)
+        ? (queue.find(x => x.id === currentSong.id) || currentSong)
+        : (queue[0] || null);
+      if (activeTarget && (activeTarget.song || queue.length > 0)) {
+        $('now-singing-banner').classList.remove('hidden');
+        $('now-title').textContent = activeTarget.song || 'Aguardando início';
+        $('now-singer').textContent = activeTarget.singer ? `${activeTarget.singer} • ${activeTarget.genre || ''}` : 'Adicione músicas para iniciar';
+        if (activeTarget.id) {
+          const avgNow = getAvg(activeTarget);
+          const countNow = (activeTarget.ratings || []).length;
+          const myVote = (activeTarget.voteMap && activeTarget.voteMap[getVoterKey()]) ? activeTarget.voteMap[getVoterKey()].score : 0;
+          $('now-rate-stars').innerHTML = [1,2,3,4,5].map(n => `
+            <button onclick="rateSinger('${activeTarget.id}', ${n})"
+              class="star-btn text-lg leading-none ${n <= myVote ? 'text-amber-400' : 'text-slate-600 hover:text-amber-300'}"
+              title="Avaliar com ${n} estrela(s)">★</button>
+          `).join('');
+          $('now-rate-summary').textContent = countNow
+            ? `Média: ${avgNow.toFixed(1)} ★ (${countNow} voto(s))${myVote ? ` • Seu voto: ${myVote} ★` : ''}`
+            : 'Seja o primeiro a avaliar';
+        } else {
+          $('now-rate-stars').innerHTML = '';
+          $('now-rate-summary').textContent = '';
+        }
+      } else {
+        $('now-singing-banner').classList.add('hidden');
+      }
+
+      const qList = $('queue-list');
+      if (queue.length === 0) {
+        qList.innerHTML = '<p class="text-sm text-slate-400">Nenhum cantor na fila ainda.</p>';
+      } else {
+        qList.innerHTML = queue.map((item, idx) => {
+          const avg = getAvg(item);
+          return `
+            <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-bold text-sm">#${idx + 1} ${escapeHtml(item.singer)}</div>
+                  <div class="text-xs text-indigo-300">🎵 ${escapeHtml(item.song)}</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(item.genre)} &bull; ${item.sourceType === 'file' ? 'Arquivo local' : 'YouTube'}</div>
+                </div>
+                <span class="text-xs font-bold text-amber-400">${avg ? avg.toFixed(1) + ' ★' : 'Sem nota'}</span>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
+                <span class="text-[11px] text-slate-400">Avaliar (1 a 5):</span>
+                <div class="flex gap-1">
+                  ${[1,2,3,4,5].map(n => `<button onclick="rateSinger('${item.id}', ${n})" class="star-btn text-base leading-none text-amber-400 hover:text-amber-300" title="${n} estrela(s)">★</button>`).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const totalVotes = queue.reduce((acc, it) => acc + (it.ratings ? it.ratings.length : 0), 0);
+      $('total-votes-badge').textContent = `${totalVotes} avaliação(ões)`;
+      const ranked = [...queue].sort((a, b) => getAvg(b) - getAvg(a));
+      $('ranking-list').innerHTML = ranked.length === 0
+        ? '<p class="text-sm text-slate-400">Ainda não há cantores ou avaliações.</p>'
+        : ranked.map((it, i) => {
+          const avg = getAvg(it);
+          const count = it.ratings ? it.ratings.length : 0;
+          return `
+            <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-3">
+              <div>
+                <div class="font-bold text-sm">#${i + 1} ${escapeHtml(it.singer)} <span class="text-xs font-normal text-slate-400">(${escapeHtml(it.genre)})</span></div>
+                <div class="text-xs text-indigo-300">${escapeHtml(it.song)}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-lg font-bold text-amber-400">${avg ? avg.toFixed(1) : '0.0'} / 5 ★</div>
+                <div class="text-[11px] text-slate-400">${count} voto(s)</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      $('admin-login-box').classList.toggle('hidden', isAdmin);
+      $('admin-panel').classList.toggle('hidden', !isAdmin);
+      $('input-yt-api-key').value = ytApiKey;
+      const aList = $('admin-queue-list');
+      if (queue.length === 0) {
+        aList.innerHTML = '<p class="text-sm text-slate-400">Fila vazia.</p>';
+      } else {
+        aList.innerHTML = queue.map((item, idx) => `
+          <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="font-bold text-sm">#${idx + 1} ${escapeHtml(item.singer)} — ${escapeHtml(item.song)}</div>
+              <div class="text-xs text-slate-400">${escapeHtml(item.genre)} &bull; ${item.sourceType === 'file' ? 'Arquivo local' : 'YouTube'}</div>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              ${item.url ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold">Abrir YT</a>` : ''}
+              <button onclick="moveSong(${idx}, -1)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">↑</button>
+              <button onclick="moveSong(${idx}, 1)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">↓</button>
+              <button onclick="deleteSong('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-800 hover:bg-rose-700 text-xs font-semibold">Excluir</button>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+
+    let roomCode = (new URLSearchParams(window.location.search).get('room') || localStorage.getItem('kv2_room_code') || 'PALCO-01').toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'PALCO-01';
+    let firebaseDbUrl = (localStorage.getItem('kv2_firebase_db_url') || '').replace(/\/+$/, '');
+    let rtChannel = null;
+    let rtPollTimer = null;
+    let lastRemoteHash = '';
+    const clientId = 'c_' + Math.random().toString(36).slice(2, 10);
+
+    function computeStateHash(payload) {
+      return JSON.stringify({
+        q: (payload.queue || []).map(x => ({ id: x.id, singer: x.singer, song: x.song, genre: x.genre, ratings: x.ratings || [], voteMap: x.voteMap || {} })),
+        cur: payload.currentSong ? payload.currentSong.id : null,
+        sungCount: (payload.sungHistory || []).length
+      });
+    }
+
+    function getRoomEndpoint() {
+      if (!firebaseDbUrl) return '';
+      return `${firebaseDbUrl}/karaoke_rooms/${encodeURIComponent(roomCode)}.json`;
+    }
+
+    function updateRealtimeBadge(connected, msg) {
+      const dot = $('rt-dot');
+      const txt = $('rt-status-text');
+      const badge = $('rt-room-badge');
+      if (badge) badge.textContent = `Sala: ${roomCode}`;
+      if (dot) dot.className = `w-2 h-2 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`;
+      if (txt) txt.textContent = msg || (connected ? 'Sincronizado em Tempo Real' : 'Modo Local (mesmo navegador)');
+    }
+
+    async function publishRealtimeState() {
+      const cleanQueue = queue.map(item => ({ ...item, objectUrl: item.sourceType === 'file' ? '' : item.objectUrl }));
+      const payload = {
+        updatedAt: Date.now(),
+        sender: clientId,
+        queue: cleanQueue,
+        currentSong: currentSong ? { id: currentSong.id, singer: currentSong.singer, song: currentSong.song, genre: currentSong.genre } : null,
+        sungHistory: sungHistory.slice(0, 100)
+      };
+      lastRemoteHash = computeStateHash(payload);
+
+      if (rtChannel) {
+        try { rtChannel.postMessage({ type: 'state', roomCode, payload }); } catch (_) {}
+      }
+
+      const endpoint = getRoomEndpoint();
+      if (endpoint) {
+        try {
+          await fetch(endpoint, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          updateRealtimeBadge(true, 'Online (Firebase Realtime)');
+        } catch (_) {
+          updateRealtimeBadge(false, 'Falha no Firebase — modo local');
+        }
+      }
+    }
+
+    function applyRemoteState(payload) {
+      if (!payload || payload.sender === clientId) return;
+      const h = computeStateHash(payload);
+      if (h === lastRemoteHash) return;
+      lastRemoteHash = h;
+
+      if (Array.isArray(payload.queue)) {
+        queue = payload.queue;
+        saveQueue();
+      }
+      if (Array.isArray(payload.sungHistory)) {
+        sungHistory = payload.sungHistory;
+        saveSungHistory();
+      }
+      if (payload.currentSong && payload.currentSong.id) {
+        currentSong = queue.find(x => x.id === payload.currentSong.id) || payload.currentSong;
+      } else {
+        currentSong = null;
+      }
+      renderAll();
+    }
+
+    async function pullRealtimeStateOnce() {
+      const endpoint = getRoomEndpoint();
+      if (!endpoint) return;
+      try {
+        const res = await fetch(endpoint + (endpoint.includes('?') ? '&' : '?') + '_t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data) {
+          applyRemoteState(data);
+          updateRealtimeBadge(true, 'Online (Firebase Realtime)');
+        }
+      } catch (_) {
+        updateRealtimeBadge(false, 'Aguardando Firebase');
+      }
+    }
+
+    function initRealtimeRoom() {
+      localStorage.setItem('kv2_room_code', roomCode);
+      if ($('input-room-code')) $('input-room-code').value = roomCode;
+      if ($('input-firebase-db-url')) $('input-firebase-db-url').value = firebaseDbUrl;
+
+      if (rtChannel) {
+        try { rtChannel.close(); } catch (_) {}
+      }
+      if ('BroadcastChannel' in window) {
+        rtChannel = new BroadcastChannel('karaoke_rt_' + roomCode);
+        rtChannel.onmessage = ev => {
+          if (ev.data && ev.data.type === 'state' && ev.data.roomCode === roomCode) {
+            applyRemoteState(ev.data.payload);
+          }
+        };
+      }
+
+      if (rtPollTimer) clearInterval(rtPollTimer);
+      if (firebaseDbUrl) {
+        updateRealtimeBadge(true, 'Conectando Firebase...');
+        pullRealtimeStateOnce();
+        rtPollTimer = setInterval(pullRealtimeStateOnce, 2500);
+      } else {
+        updateRealtimeBadge(false, 'Modo Local (BroadcastChannel)');
+      }
+    }
+
+    const _origSaveQueue = saveQueue;
+    saveQueue = function() {
+      _origSaveQueue();
+      publishRealtimeState();
+    };
+
+    const _origPlaySongInApp = playSongInApp;
+    playSongInApp = function(item) {
+      _origPlaySongInApp(item);
+      publishRealtimeState();
+    };
+
+    function setupEvents() {
+      $('btn-google-login').addEventListener('click', signInWithGoogle);
+      $('btn-google-logout').addEventListener('click', signOutGoogle);
+      $('btn-save-google-client-id').addEventListener('click', () => {
+        googleClientId = $('input-google-client-id').value.trim();
+        localStorage.setItem('kv2_google_client_id', googleClientId);
+        showToast(googleClientId ? 'Google Client ID salvo!' : 'Client ID removido (modo local).');
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            b.classList.remove('tab-active');
+            b.classList.add('bg-slate-800', 'text-slate-200');
+          });
+          btn.classList.add('tab-active');
+          btn.classList.remove('bg-slate-800', 'text-slate-200');
+          const tab = btn.dataset.tab;
+          ['participar', 'resultados', 'admin'].forEach(t => {
+            $('tab-' + t).classList.toggle('hidden', t !== tab);
+          });
+        });
+      });
+
+      $('input-file').addEventListener('change', async e => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const objUrl = URL.createObjectURL(f);
+        const fileId = 'tv_' + Date.now();
+        if (!$('input-song').value.trim()) $('input-song').value = f.name.replace(/\.[^/.]+$/, '');
+        selectedSource = { type: 'file', label: f.name, url: '', videoId: '', fileId, objectUrl: objUrl, mime: f.type };
+        updateSelectedInfo();
+        showToast('Arquivo enviado para a 2ª tela!');
+        showToast('Arquivo local pronto para entrar na fila!');
+      });
+
+      $('btn-clear-selected').addEventListener('click', () => {
+        selectedSource = null;
+        $('input-file').value = '';
+        updateSelectedInfo();
+      });
+
+      $('btn-add-to-queue').addEventListener('click', addToQueue);
+      $('btn-yt-search').addEventListener('click', searchYouTubeApi);
+      $('yt-search-input').addEventListener('input', () => {
+        if (!ytApiKey) renderCatalogOrSearch();
+        else updateYtDirectLink();
+      });
+      $('yt-search-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') searchYouTubeApi();
+      });
+
+      function playNextInSequence() {
+        if (queue.length === 0) {
+          showToast('Fila vazia.');
+          return;
+        }
+        const curIdx = currentSong && currentSong.id ? queue.findIndex(x => x.id === currentSong.id) : -1;
+        const nextItem = curIdx >= 0 ? queue[curIdx + 1] : queue[0];
+        if (!nextItem) {
+          showToast('Você chegou ao fim da fila!');
+          return;
+        }
+        playSongInApp(nextItem);
+      }
+
+
+      $('btn-play-next-seq').addEventListener('click', playNextInSequence);
+
+      $('form-admin-login').addEventListener('submit', e => {
+        e.preventDefault();
+        const u = $('admin-user').value.trim();
+        const p = $('admin-pass').value;
+        if (u === 'admin' && p === '1234') {
+          isAdmin = true;
+          sessionStorage.setItem('kv2_admin', 'true');
+          $('admin-login-error').classList.add('hidden');
+          renderAll();
+          showToast('Painel do administrador liberado!');
+        } else {
+          $('admin-login-error').textContent = 'Usuário ou senha inválidos (padrão: admin / 1234).';
+          $('admin-login-error').classList.remove('hidden');
+        }
+      });
+
+      $('btn-admin-logout').addEventListener('click', () => {
+        isAdmin = false;
+        sessionStorage.setItem('kv2_admin', 'false');
+        renderAll();
+      });
+
+      $('btn-admin-clear-queue').addEventListener('click', () => {
+        queue = [];
+        currentSong = null;
+        saveQueue();
+        renderAll();
+        showToast('Fila limpa.');
+      });
+
+
+      const btnJoinRoom = $('btn-join-room');
+      if (btnJoinRoom) {
+        btnJoinRoom.addEventListener('click', () => {
+          const val = ($('input-room-code').value || 'PALCO-01').toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'PALCO-01';
+          roomCode = val;
+          const url = new URL(window.location.href);
+          url.searchParams.set('room', roomCode);
+          window.history.replaceState({}, '', url.toString());
+          initRealtimeRoom();
+          pullRealtimeStateOnce();
+          showToast(`Conectado à sala ${roomCode}!`);
+        });
+      }
+      const btnCopyRoom = $('btn-copy-room-link');
+      if (btnCopyRoom) {
+        btnCopyRoom.addEventListener('click', async () => {
+          const url = new URL(window.location.href);
+          url.searchParams.set('room', roomCode);
+          const shareUrl = url.toString();
+          try {
+            await navigator.clipboard.writeText(shareUrl);
+            showToast('Link da sala copiado!');
+          } catch (_) {
+            prompt('Copie o link da sala para compartilhar:', shareUrl);
+          }
+        });
+      }
+      const btnSaveFb = $('btn-save-firebase-url');
+      if (btnSaveFb) {
+        btnSaveFb.addEventListener('click', () => {
+          firebaseDbUrl = ($('input-firebase-db-url').value || '').trim().replace(/\/+$/, '');
+          localStorage.setItem('kv2_firebase_db_url', firebaseDbUrl);
+          initRealtimeRoom();
+          publishRealtimeState();
+          showToast(firebaseDbUrl ? 'Firebase Realtime conectado!' : 'Tempo real Firebase desconectado.');
+        });
+      }
+
+      $('btn-check-update').addEventListener('click', () => checkForAppUpdate(true));
+      $('close-modal-update').addEventListener('click', () => $('modal-update').classList.add('hidden'));
+      $('btn-reload-cache').addEventListener('click', applyAppUpdate);
+
+      const updInput = $('input-update-file');
+      if (updInput) {
+        updInput.addEventListener('change', async e => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const text = await f.text();
+          if (!text.includes('<html') && !text.includes('<!DOCTYPE')) {
+            showToast('Selecione um arquivo .html válido.');
+            return;
+          }
+          try {
+            localStorage.setItem('kv2_custom_update_html', text);
+            localStorage.setItem('kv2_custom_update_name', f.name);
+          } catch (_) {}
+          const info = $('update-file-info');
+          if (info) {
+            info.textContent = `Arquivo carregado: ${f.name}. Clique em "Carregar Atualização Agora" para aplicar.`;
+            info.classList.remove('hidden');
+          }
+          showToast(`Atualização ${f.name} pronta para aplicar!`);
+        });
+      }
+
+
+      $('btn-save-yt-key').addEventListener('click', () => {
+        ytApiKey = $('input-yt-api-key').value.trim();
+        localStorage.setItem('kv2_yt_key', ytApiKey);
+        renderAll();
+        showToast(ytApiKey ? 'Chave da YouTube Data API v3 salva!' : 'Chave removida.');
+      });
+    }
+
+    renderGenrePills();
+    renderCatalogOrSearch();
+    setupEvents();
+    renderAll();
+    initRealtimeRoom();
+  </script>
+</body>
+</html>
